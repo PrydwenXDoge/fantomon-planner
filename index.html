@@ -419,13 +419,13 @@ if (typeof document !== 'undefined') {
          every page has 2 special nodes, so <b>P2 N2</b> means <b>page 2, special node 2</b>.
          An arrow like <b>P3 N1 → P3 N2</b> means unlock those nodes together, in order.</p>
       <p>Follow the steps from the top until you run out of ${TYPES[type].label.toLowerCase()}. <b>Cumulative</b> is the total
-         ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Node Unit Cost</b> is the stat %
+         ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Stat per 100 mats</b> is the stat %
          gained per 100 material (higher is better)${TYPES[type].ignore ? `, not counting ${TYPES[type].ignore.join(', ')}` : ''}.</p>
       <div class="budget">Optional: highlight what I can afford with
         <input type="number" min="0" step="any" id="budget" value="${state.budget[type]}" placeholder="amount"> ${TYPES[type].label.toLowerCase()}</div>
       <table>
         <tr><th class="num">#</th><th>Pet</th><th>Upgrade</th><th>Stats gained (with resonance)</th>
-            <th class="num">Cost</th><th class="num">Cumulative</th><th class="num">Node Unit Cost</th></tr>
+            <th class="num">Cost</th><th class="num">Cumulative</th><th class="num">Stat per 100 mats</th></tr>
         ${rows}
       </table>${summary}`;
     const bi = document.getElementById('budget');
