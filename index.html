@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fantomon Resonance Planner</title>
+<style>
+  :root { --bg:#eef0f4; --panel:#fff; --line:#e1e4ea; --text:#2b2d33; --muted:#8a8f9c;
+          --mythic:#e9b949; --legendary:#f0a23a; --rare:#a77be0;
+          --wool:#d64545; --oil:#3fae55; --egg:#e28a2b; --accent:#f0a23a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px 18px 50px; }
+  h1 { margin:0 0 4px; font-size:22px; text-align:center; }
+  .sub { color:var(--muted); text-align:center; margin-bottom:18px; }
+
+  /* ---------- lineup ---------- */
+  .lineup { background:linear-gradient(180deg,#2d3a5c,#3f5683); border-radius:16px; padding:14px 16px 18px; }
+  .bands { display:grid; grid-template-columns:1fr 3fr; gap:12px; margin-bottom:10px; }
+  .band { background:rgba(255,255,255,.14); color:#fff; border-radius:12px; padding:3px 12px; font-size:13px; text-align:center; }
+  .band b { background:#f3e27a; color:#333; border-radius:8px; padding:0 6px; margin-right:6px; }
+  .slots { display:grid; grid-template-columns:1fr 3fr; gap:12px; }
+  .subs { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; background:rgba(255,255,255,.07); border-radius:12px; padding:8px; }
+  .mainbox { background:rgba(255,255,255,.07); border-radius:12px; padding:8px; }
+
+  .card { position:relative; border-radius:10px; padding:8px; min-height:118px; display:flex; flex-direction:column;
+          justify-content:space-between; background:#fff; border:3px solid #ccc; transition:opacity .15s, filter .15s; }
+  .card.Mythic { border-color:var(--mythic); background:linear-gradient(180deg,#fffbe8,#fff); }
+  .card.Legendary { border-color:var(--legendary); background:linear-gradient(180deg,#fff1df,#fff); }
+  .card.Rare { border-color:var(--rare); background:linear-gradient(180deg,#f2eafc,#fff); }
+  .card.empty { border:2px dashed rgba(255,255,255,.5); background:rgba(255,255,255,.08); }
+  .pct { display:inline-block; background:#e9f3c9; color:#4b6b12; font-size:12px; font-weight:700; border-radius:6px; padding:0 6px; }
+  .card .name { font-weight:700; text-align:right; font-size:15px; }
+  .card .rar { font-size:11px; text-align:right; color:var(--muted); }
+  .icon { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%;
+          color:#fff; font-size:12px; font-weight:700; flex:none; }
+  .icon.wool { background:var(--wool); } .icon.oil { background:var(--oil); } .icon.egg { background:var(--egg); }
+  .card .bottom { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .card select { width:100%; margin-top:6px; padding:4px; border-radius:6px; border:1px solid var(--line); font-size:13px; }
+  .card.empty select { background:#fff; }
+  .card.empty .hint { color:#dfe5f3; font-size:12px; text-align:center; margin-top:18px; }
+
+  .bench { background:var(--panel); border-radius:16px; padding:14px 16px 18px; margin-top:14px; }
+  .bench .band { background:#e3e5ea; color:#555; margin-bottom:6px; }
+  .bench .help { color:var(--muted); font-size:12px; text-align:center; margin-bottom:10px; }
+  .benchgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .bench .card { cursor:pointer; user-select:none; }
+  .bench .card:hover { filter:brightness(.97); }
+  .card.off { opacity:.35; filter:grayscale(1); }
+  .card .offlabel { display:none; position:absolute; inset:0; align-items:center; justify-content:center;
+                    font-weight:800; color:#555; letter-spacing:.05em; }
+  .card.off .offlabel { display:flex; }
+
+  .res { display:flex; align-items:center; gap:4px; margin-top:6px; font-size:12px; color:var(--muted); }
+  .res input { width:62px; padding:3px 5px; border:1px solid var(--line); border-radius:6px; font-size:13px; text-align:right; }
+  .card.off .res { visibility:hidden; }
+  .pn-Mythic { color:#ffd000; text-shadow:0 0 1px #6b5300, 0 0 1px #6b5300; } .pn-Legendary { color:#e06f00; } .pn-Rare { color:#8a46d6; }
+  .err { color:#c0392b; font-weight:600; text-align:center; margin:12px 0 0; }
+
+  /* ---------- plans ---------- */
+  .tabs { display:flex; gap:8px; margin:22px 0 10px; }
+  .tab { flex:1; border:0; border-radius:10px; padding:10px; font-weight:700; cursor:pointer; background:#fff; color:var(--text);
+         display:flex; align-items:center; justify-content:center; gap:8px; font-size:15px; }
+  .tab.active.wool { background:var(--wool); color:#fff; } .tab.active.oil { background:var(--oil); color:#fff; } .tab.active.egg { background:var(--egg); color:#fff; }
+  .panel { background:var(--panel); border-radius:16px; padding:14px 16px; }
+  .panel p { margin:0 0 10px; color:var(--muted); font-size:13px; }
+  .budget { display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:13px; flex-wrap:wrap; }
+  .budget input { width:110px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .slottag { font-size:11px; font-weight:700; border-radius:6px; padding:0 6px; margin-left:4px; }
+  .slottag.m { background:#f3e27a; } .slottag.s { background:#cfe0fb; } .slottag.b { background:#eceef2; color:#777; }
+  tr.afford td { background:#f3fbef; }
+  tr.cutoff td { border-top:2px solid #c0392b; }
+  .summary { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; margin-top:14px; }
+  .summary div { background:#f6f7f9; border-radius:8px; padding:8px 10px; font-size:13px; }
+  details { margin-top:16px; color:var(--muted); font-size:13px; } summary { cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fantomon Resonance Planner</h1>
+  <div class="sub">Pick your 4 lineup pets, enter each pet's resonance %, and turn off any bench pets you don't own. The upgrade order for each material is listed below.</div>
+
+  <div class="lineup">
+    <div class="bands"><div class="band"><b>Main</b>100% Base Boost</div><div class="band">Sub · 50% Base Boost</div></div>
+    <div class="slots">
+      <div class="mainbox" id="slot-main"></div>
+      <div class="subs" id="slot-subs"></div>
+    </div>
+  </div>
+
+  <div class="bench">
+    <div class="band">20% Base Boost</div>
+    <div class="help">Click a pet card (not the resonance box) to mark it as not owned (it then gives nothing and won't appear in the plan).</div>
+    <div class="benchgrid" id="bench"></div>
+  </div>
+  <div class="err" id="err"></div>
+
+  <div id="plans">
+    <div class="tabs" id="tabs"></div>
+    <div class="panel" id="plan"></div>
+  </div>
+
+  <details>
+    <summary>How the order is calculated</summary>
+    <ul>
+      <li>Each pet's stats are multiplied by its total %: slot % (Main 100, Sub 50, Bench 20) + that pet's resonance % (0–120).
+          For example, Main with 96% resonance = 196% = ×1.96. Higher-resonance pets get more from every node, so they move up the list.</li>
+      <li>The material numbers in the rules are running totals, so one node costs the difference from the previous number.</li>
+      <li>Cost-effectiveness = total stat % gained (after the slot multiplier) ÷ material spent. All stat types count equally.</li>
+      <li>Nodes must be unlocked in order. If a node is poor value but the one after it is good value, they're grouped into one step.
+          For example, Wool P4 N1 costs 162.5 but the next node costs only 120, so they're bought together. Steps are then sorted
+          best to worst across all pets of that material. Following the list from the top gives the most stats for any amount of material.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+// ======================= GAME DATA =======================
+const RARITY_VAL = { Mythic: 1.2, Legendary: 1.1, Rare: 1.0 };
+const COSTS = { // cumulative material to reach node 1..15
+  wool: [35.63, 94.13, 161.63, 240.63, 344.63, 507.13, 627.13, 776.75, 914.75, 1087.88, 1237.88, 1389.88, 1573.88, 1851.38, 2051.38],
+  oil:  [35.63, 94.13, 166.13, 273.13, 370.63, 469.63, 589.63, 733.63, 871.63, 1087.88, 1247.88, 1447.38, 1619.88, 1788.88, 1988.88],
+  egg:  [35.63, 71.63, 143.63, 273.13, 377.13, 507.13, 619.63, 776.75, 906.13, 1037.88, 1197.88, 1447.38, 1631.38, 1851.38, 2038.88],
+};
+const TYPES = {
+  wool: { label: 'Wool', icon: '⚔', first: 'Dmg Boost', n1: 'Crit Rate', n2: 'Accuracy', laterMult: 2 },
+  oil:  { label: 'Oil',  icon: '✚', first: 'Dmg Boost', n1: 'Dmg Res',   n2: 'Dmg Boost', laterMult: 1 },
+  egg:  { label: 'Egg',  icon: '⛨', first: 'Dmg Res',   n1: 'Block Rate', n2: 'Crit Res', laterMult: 1 },
+};
+const PETS = [
+  ['Nyxarchon', 'wool', 'Mythic'], ['Zeioletus', 'wool', 'Legendary'], ['Kels', 'wool', 'Legendary'],
+  ['Mumpkin', 'wool', 'Legendary'], ['Falko', 'wool', 'Rare'],
+  ['Pandarial', 'oil', 'Mythic'], ['Herbote', 'oil', 'Legendary'], ['Sylvaerie', 'oil', 'Legendary'],
+  ['Chomusuke', 'oil', 'Rare'], ['Mandragora', 'oil', 'Rare'],
+  ['Aegiswing', 'egg', 'Mythic'], ['Armopi', 'egg', 'Legendary'], ['Terragon', 'egg', 'Legendary'],
+  ['Cabbage Dog', 'egg', 'Legendary'], ['Boaro', 'egg', 'Rare'],
+].map(([name, type, rarity]) => ({ name, type, rarity }));
+const PET = Object.fromEntries(PETS.map(p => [p.name, p]));
+const MAX_NODE = 15;
+
+// ======================= CORE MATH =======================
+function nodeLabel(n) {
+  if (n === 1) return 'P1';
+  return `P${Math.floor(n / 2) + 1} N${n % 2 === 0 ? 1 : 2}`;
+}
+function nodeCost(type, k) { return COSTS[type][k - 1] - (k > 1 ? COSTS[type][k - 2] : 0); }
+function nodeStat(pet, k) { // [stat name, base value] for node k (1..15)
+  const t = TYPES[pet.type], v = RARITY_VAL[pet.rarity];
+  if (k === 1) return [t.first, v];
+  return [k % 2 === 0 ? t.n1 : t.n2, v * t.laterMult];
+}
+
+/**
+ * Build the cost-effective upgrade order for one material type.
+ * entries: [{pet, mult}]. Returns steps sorted by efficiency (stat % per material).
+ * Each pet's node chain is split into steps whose efficiency never increases
+ * (a step runs to whichever later node gives the best average value), so
+ * sorting all steps by efficiency still respects the unlock order.
+ */
+function buildPlan(type, entries) {
+  const steps = [];
+  entries.forEach(({ pet, mult }, idx) => {
+    let cur = 0;
+    while (cur < MAX_NODE) {
+      let g = 0, c = 0, best = -1, bestJ = cur + 1, bestG = 0, bestC = 0;
+      for (let j = cur + 1; j <= MAX_NODE; j++) {
+        g += nodeStat(pet, j)[1] * mult; c += nodeCost(type, j);
+        const r = g / c;
+        if (r >= best - 1e-12) { best = r; bestJ = j; bestG = g; bestC = c; } // ties: take the longer step
+      }
+      const stats = {};
+      for (let k = cur + 1; k <= bestJ; k++) { const [s, v] = nodeStat(pet, k); stats[s] = (stats[s] || 0) + v * mult; }
+      steps.push({ pet, mult, from: cur, to: bestJ, gain: bestG, cost: bestC, eff: best, stats, idx });
+      cur = bestJ;
+    }
+  });
+  steps.sort((a, b) => b.eff - a.eff || a.idx - b.idx || a.from - b.from);
+  let cum = 0;
+  for (const s of steps) { cum += s.cost; s.cum = cum; }
+  return steps;
+}
+
+if (typeof module !== 'undefined') module.exports = { buildPlan, nodeStat, nodeCost, PETS, PET, MAX_NODE };
+
+// ======================= UI =======================
+if (typeof document !== 'undefined') {
+  const LS_KEY = 'fantomonPlannerV3';
+  const DEFAULT = () => ({
+    slots: [null, null, null, null],
+    disabled: [],
+    res: {},
+    tab: 'wool', budget: { wool: '', oil: '', egg: '' },
+  });
+  let state;
+  try { state = Object.assign(DEFAULT(), JSON.parse(localStorage.getItem(LS_KEY)) || {}); } catch { state = DEFAULT(); }
+  state.res = state.res || {};
+  const resOf = name => +state.res[name] || 0;
+  const save = () => localStorage.setItem(LS_KEY, JSON.stringify(state));
+  const fmt = (x, d = 2) => (+x.toFixed(d)).toLocaleString();
+
+  const icon = type => `<span class="icon ${type}">${TYPES[type].icon}</span>`;
+  const pctText = (base, r) => r ? `${base}% + ${fmt(r)}% = ${fmt(base + r)}%` : `${base}%`;
+  function cardHTML(p, base) {
+    return `<div><span class="pct">${pctText(base, resOf(p.name))}</span></div>
+      <div><div class="rar">${p.rarity} · ${TYPES[p.type].label}</div>
+      <div class="bottom">${icon(p.type)}<span class="name">${p.name}</span></div>
+      <label class="res">Resonance <input type="number" min="0" max="120" step="any" placeholder="0" value="${state.res[p.name] ?? ''}"> %</label></div>`;
+  }
+  // wire the resonance box on a card without re-rendering (keeps focus while typing)
+  function wireRes(el, p, base) {
+    const inp = el.querySelector('.res input');
+    if (!inp) return;
+    inp.onclick = e => e.stopPropagation();
+    inp.oninput = () => {
+      const v = parseFloat(inp.value);
+      if (inp.value === '' || isNaN(v)) delete state.res[p.name];
+      else state.res[p.name] = Math.max(0, Math.min(120, v));
+      el.querySelector('.pct').textContent = pctText(base, resOf(p.name));
+      save();
+      if (!state.slots.some(n => !n)) renderPlans();
+    };
+    inp.onblur = () => { if (inp.value !== '' && +inp.value !== resOf(p.name)) inp.value = resOf(p.name); }; // show clamped value
+  }
+
+  function slotCard(i) {
+    const name = state.slots[i];
+    const p = name && PET[name];
+    const el = document.createElement('div');
+    el.className = 'card ' + (p ? p.rarity : 'empty');
+    const taken = new Set(state.slots.filter((n, j) => n && j !== i));
+    const opts = ['<option value="">— choose pet —</option>'].concat(
+      ['wool', 'oil', 'egg'].map(t => `<optgroup label="${TYPES[t].label}">` +
+        PETS.filter(q => q.type === t && !taken.has(q.name))
+          .map(q => `<option value="${q.name}" ${q.name === name ? 'selected' : ''}>${q.name} (${q.rarity})</option>`).join('') + '</optgroup>')
+    ).join('');
+    el.innerHTML = (p ? cardHTML(p, i === 0 ? 100 : 50) : `<div class="hint">${i === 0 ? 'Main' : 'Sub'} slot empty</div>`) +
+      `<select>${opts}</select>`;
+    if (p) wireRes(el, p, i === 0 ? 100 : 50);
+    el.querySelector('select').onchange = e => {
+      state.slots[i] = e.target.value || null;
+      state.disabled = state.disabled.filter(n => n !== e.target.value); // a lineup pet is obviously owned
+      save(); render();
+    };
+    return el;
+  }
+
+  function render() {
+    // lineup
+    const m = document.getElementById('slot-main'); m.innerHTML = ''; m.appendChild(slotCard(0));
+    const s = document.getElementById('slot-subs'); s.innerHTML = ''; [1, 2, 3].forEach(i => s.appendChild(slotCard(i)));
+    // bench
+    const b = document.getElementById('bench'); b.innerHTML = '';
+    for (const p of PETS.filter(p => !state.slots.includes(p.name))) {
+      const off = state.disabled.includes(p.name);
+      const el = document.createElement('div');
+      el.className = `card ${p.rarity}${off ? ' off' : ''}`;
+      el.title = off ? 'Not owned. Click to enable.' : 'Owned (20%). Click to disable.';
+      el.innerHTML = cardHTML(p, 20) + '<div class="offlabel">NOT OWNED</div>';
+      if (!off) wireRes(el, p, 20);
+      el.onclick = () => {
+        state.disabled = off ? state.disabled.filter(n => n !== p.name) : [...state.disabled, p.name];
+        save(); render();
+      };
+      b.appendChild(el);
+    }
+    // validation
+    const missing = state.slots.filter(n => !n).length;
+    document.getElementById('err').textContent = missing ? `Pick all 4 lineup pets to see the plan (${missing} empty).` : '';
+    document.getElementById('plans').style.display = missing ? 'none' : '';
+    if (!missing) renderPlans();
+  }
+
+  function slotOf(name) {
+    const i = state.slots.indexOf(name);
+    const [label, cls, base] = i === 0 ? ['Main', 'm', 100] : i > 0 ? ['Sub', 's', 50] : ['Bench', 'b', 20];
+    const total = base + resOf(name);
+    return [`${label} ${fmt(total)}%`, cls, total / 100];
+  }
+
+  function renderPlans() {
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = ['wool', 'oil', 'egg'].map(t =>
+      `<button class="tab ${t}${state.tab === t ? ' active' : ''}" data-t="${t}">${icon(t)} ${TYPES[t].label} pets</button>`).join('');
+    tabs.querySelectorAll('.tab').forEach(btn => btn.onclick = () => { state.tab = btn.dataset.t; save(); renderPlans(); });
+
+    const type = state.tab;
+    const entries = PETS.filter(p => p.type === type && !state.disabled.includes(p.name))
+      .map(p => ({ pet: p, mult: slotOf(p.name)[2] }));
+    const panel = document.getElementById('plan');
+    if (!entries.length) { panel.innerHTML = `<p>No ${TYPES[type].label.toLowerCase()} pets owned.</p>`; return; }
+    const steps = buildPlan(type, entries);
+    const budget = parseFloat(state.budget[type]);
+    const hasBudget = !isNaN(budget) && budget >= 0;
+
+    let rows = '', cutDone = false;
+    const reached = {}; // node level per pet within budget
+    steps.forEach((st, i) => {
+      const [sl, cls] = slotOf(st.pet.name);
+      const afford = hasBudget && st.cum <= budget + 1e-9;
+      if (afford) reached[st.pet.name] = st.to;
+      const cut = hasBudget && !afford && !cutDone; if (cut) cutDone = true;
+      const range = st.to === st.from + 1 ? nodeLabel(st.to) : `${nodeLabel(st.from + 1)} → ${nodeLabel(st.to)}`;
+      const statTxt = Object.entries(st.stats).map(([k, v]) => `+${fmt(v, 3)}% ${k}`).join(', ');
+      rows += `<tr class="${afford ? 'afford' : ''}${cut ? ' cutoff' : ''}">
+        <td class="num">${i + 1}</td>
+        <td><b class="pn-${st.pet.rarity}">${st.pet.name}</b><span class="slottag ${cls}">${sl}</span></td>
+        <td>${range} <span style="color:var(--muted);font-size:12px">(${st.to - st.from} node${st.to - st.from > 1 ? 's' : ''})</span></td>
+        <td style="font-size:12px">${statTxt}</td>
+        <td class="num">${fmt(st.cost)}</td>
+        <td class="num">${fmt(st.cum)}</td>
+        <td class="num">${fmt(st.eff * 100, 3)}</td></tr>`;
+    });
+
+    // totals at budget
+    let summary = '';
+    if (hasBudget) {
+      const tot = {};
+      for (const { pet, mult } of entries) {
+        for (let k = 1; k <= (reached[pet.name] || 0); k++) { const [s, v] = nodeStat(pet, k); tot[s] = (tot[s] || 0) + v * mult; }
+      }
+      const spent = steps.filter(s => s.cum <= budget + 1e-9).reduce((a, s) => a + s.cost, 0);
+      summary = `<div class="summary">
+        <div><b>With ${fmt(budget)} ${TYPES[type].label.toLowerCase()}</b><br>spent ${fmt(spent)}, left over ${fmt(budget - spent)}</div>
+        <div><b>Pet nodes</b><br>${entries.map(e => `<span class="pn-${e.pet.rarity}">${e.pet.name}</span>: ${reached[e.pet.name] ? nodeLabel(reached[e.pet.name]) : '—'}`).join('<br>')}</div>
+        <div><b>Total stats</b><br>${Object.entries(tot).map(([k, v]) => `${fmt(v, 3)}% ${k}`).join('<br>') || '—'}</div>
+      </div>`;
+    }
+
+    panel.innerHTML = `
+      <p>Follow the steps from the top until you run out of ${TYPES[type].label.toLowerCase()}. <b>Cumulative</b> is the total
+         ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Stat / 100</b> is the stat %
+         gained per 100 material (higher is better).</p>
+      <div class="budget">Optional: highlight what I can afford with
+        <input type="number" min="0" step="any" id="budget" value="${state.budget[type]}" placeholder="amount"> ${TYPES[type].label.toLowerCase()}</div>
+      <table>
+        <tr><th class="num">#</th><th>Pet</th><th>Upgrade</th><th>Stats gained (with slot boost)</th>
+            <th class="num">Cost</th><th class="num">Cumulative</th><th class="num">Stat / 100</th></tr>
+        ${rows}
+      </table>${summary}`;
+    const bi = document.getElementById('budget');
+    bi.onchange = () => { state.budget[type] = bi.value; save(); renderPlans(); };
+  }
+
+  render();
+}
+</script>
+</body>
+</html>
