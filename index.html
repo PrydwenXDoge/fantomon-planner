@@ -150,9 +150,10 @@
       <li>Each pet's stats are multiplied by its total %: slot % (Main 100, Sub 50, Bench 20) + that pet's resonance % (0–120).
           For example, Main with 96% resonance = 196% = ×1.96. Higher-resonance pets get more from every node, so they move up the list.</li>
       <li>The material numbers in the rules are running totals, so one node costs the difference from the previous number.</li>
-      <li>Cost-effectiveness = total stat % gained (after the slot multiplier) ÷ material spent. All stat types count equally.</li>
+      <li>Cost-effectiveness = total stat % gained (after the slot multiplier) ÷ material spent. All stat types count equally,
+          except Wool's Crit Rate, which counts as 0: Wool pets are ranked only by Dmg Boost and Accuracy. Crit Rate is still shown in the stats you gain.</li>
       <li>Nodes must be unlocked in order. If a node is poor value but the one after it is good value, they're grouped into one step.
-          For example, Wool P4 N1 costs 162.5 but the next node costs only 120, so they're bought together. Steps are then sorted
+          For example, a Wool Crit Rate node (N1) has no value by itself, so it's always bought together with the Accuracy node (N2) after it. Steps are then sorted
           best to worst across all pets of that material. Following the list from the top gives the most stats for any amount of material.</li>
     </ul>
   </details>
@@ -166,8 +167,9 @@ const COSTS = { // cumulative material to reach node 1..15
   oil:  [35.63, 94.13, 166.13, 273.13, 370.63, 469.63, 589.63, 733.63, 871.63, 1087.88, 1247.88, 1447.38, 1619.88, 1788.88, 1988.88],
   egg:  [35.63, 71.63, 143.63, 273.13, 377.13, 507.13, 619.63, 776.75, 906.13, 1037.88, 1197.88, 1447.38, 1631.38, 1851.38, 2038.88],
 };
+// ignore: stats that are still gained and shown, but count as 0 when ranking upgrades
 const TYPES = {
-  wool: { label: 'Wool', icon: '⚔', first: 'Dmg Boost', n1: 'Crit Rate', n2: 'Accuracy', laterMult: 2 },
+  wool: { label: 'Wool', icon: '⚔', first: 'Dmg Boost', n1: 'Crit Rate', n2: 'Accuracy', laterMult: 2, ignore: ['Crit Rate'] },
   oil:  { label: 'Oil',  icon: '✚', first: 'Dmg Boost', n1: 'Dmg Res',   n2: 'Dmg Boost', laterMult: 1 },
   egg:  { label: 'Egg',  icon: '⛨', first: 'Dmg Res',   n1: 'Block Rate', n2: 'Crit Res', laterMult: 1 },
 };
@@ -193,6 +195,10 @@ function nodeStat(pet, k) { // [stat name, base value] for node k (1..15)
   if (k === 1) return [t.first, v];
   return [k % 2 === 0 ? t.n1 : t.n2, v * t.laterMult];
 }
+function nodeValue(pet, k) { // how much node k counts towards cost-effectiveness
+  const [stat, v] = nodeStat(pet, k);
+  return (TYPES[pet.type].ignore || []).includes(stat) ? 0 : v;
+}
 
 /**
  * Build the cost-effective upgrade order for one material type.
@@ -208,7 +214,7 @@ function buildPlan(type, entries) {
     while (cur < MAX_NODE) {
       let g = 0, c = 0, best = -1, bestJ = cur + 1, bestG = 0, bestC = 0;
       for (let j = cur + 1; j <= MAX_NODE; j++) {
-        g += nodeStat(pet, j)[1] * mult; c += nodeCost(type, j);
+        g += nodeValue(pet, j) * mult; c += nodeCost(type, j);
         const r = g / c;
         if (r >= best - 1e-12) { best = r; bestJ = j; bestG = g; bestC = c; } // ties: take the longer step
       }
@@ -224,7 +230,7 @@ function buildPlan(type, entries) {
   return steps;
 }
 
-if (typeof module !== 'undefined') module.exports = { buildPlan, nodeStat, nodeCost, PETS, PET, MAX_NODE };
+if (typeof module !== 'undefined') module.exports = { buildPlan, nodeStat, nodeValue, nodeCost, PETS, PET, MAX_NODE };
 
 // ======================= UI =======================
 if (typeof document !== 'undefined') {
@@ -414,7 +420,7 @@ if (typeof document !== 'undefined') {
          An arrow like <b>P3 N1 → P3 N2</b> means unlock those nodes together, in order.</p>
       <p>Follow the steps from the top until you run out of ${TYPES[type].label.toLowerCase()}. <b>Cumulative</b> is the total
          ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Node Unit Cost</b> is the stat %
-         gained per 100 material (higher is better).</p>
+         gained per 100 material (higher is better)${TYPES[type].ignore ? `, not counting ${TYPES[type].ignore.join(', ')}` : ''}.</p>
       <div class="budget">Optional: highlight what I can afford with
         <input type="number" min="0" step="any" id="budget" value="${state.budget[type]}" placeholder="amount"> ${TYPES[type].label.toLowerCase()}</div>
       <table>
