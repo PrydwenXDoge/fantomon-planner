@@ -9,7 +9,22 @@
           --wool:#d64545; --oil:#3fae55; --egg:#e28a2b; --accent:#f0a23a; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
-  .wrap { max-width:1100px; margin:0 auto; padding:20px 18px 50px; }
+  .wrap { max-width:1440px; margin:0 auto; padding:20px 18px 50px; }
+  .layout { display:grid; grid-template-columns:290px minmax(0,1fr); gap:18px; align-items:start; }
+  .side { position:sticky; top:14px; display:flex; flex-direction:column; gap:14px; }
+  .box { background:var(--panel); border-radius:16px; padding:14px 16px; }
+  .box h3 { margin:0 0 10px; font-size:15px; }
+  .guide ol { margin:0; padding-left:20px; } .guide li { margin-bottom:8px; } .guide li:last-child { margin-bottom:0; }
+  .matrow { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+  .matrow span.lbl { width:34px; font-weight:600; }
+  .matrow input { flex:1; min-width:0; padding:5px 7px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  .tot { border-top:1px solid var(--line); padding-top:8px; margin-top:8px; font-size:13px; }
+  .tot .hd { display:flex; align-items:center; gap:6px; font-weight:700; margin-bottom:2px; }
+  .tot .ln { display:flex; justify-content:space-between; color:#444; }
+  .tot .ln b { font-variant-numeric:tabular-nums; }
+  .tot .note { color:var(--muted); font-size:12px; }
+  .tot.grand { border-top:2px solid var(--text); }
+  @media (max-width: 900px) { .layout { grid-template-columns:1fr; } .side { position:static; } }
   h1 { margin:0 0 4px; font-size:22px; text-align:center; }
   .credits { text-align:center; font-size:13px; color:#5b6070; margin:0 0 8px; }
   .credits a { color:#5865f2; font-weight:600; text-decoration:none; }
@@ -87,6 +102,25 @@
   <div class="credits">Created by SaulGoodman, PrydwenXDoge · <a href="https://discord.gg/3eEFxhqnHZ" target="_blank" rel="noopener">Join our Discord</a></div>
   <div class="sub">Pick your 4 lineup pets, enter each pet's resonance %, and turn off any bench pets you don't own. The upgrade order for each material is listed below.</div>
 
+  <div class="layout">
+  <aside class="side">
+    <div class="box guide">
+      <h3>Quick start</h3>
+      <ol>
+        <li>Choose your <b>4 lineup pets</b>: Main (100%) on the left, then 3 Subs (50%). Enter each pet's <b>resonance %</b> on its card.</li>
+        <li><b>Click</b> any of the remaining pets (20%) to disable pets you <b>don't own</b>.</li>
+        <li>Use the table to see the <b>order of upgrades</b> for each material, or enter how much <b>wool / oil / egg</b> you have below to see how far it gets you.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>My materials & total stats gained</h3>
+      <div class="matrow"><span class="icon wool">⚔</span><span class="lbl">Wool</span><input type="number" min="0" step="any" data-mat="wool" placeholder="amount"></div>
+      <div class="matrow"><span class="icon oil">✚</span><span class="lbl">Oil</span><input type="number" min="0" step="any" data-mat="oil" placeholder="amount"></div>
+      <div class="matrow"><span class="icon egg">⛨</span><span class="lbl">Egg</span><input type="number" min="0" step="any" data-mat="egg" placeholder="amount"></div>
+      <div id="totals"></div>
+    </div>
+  </aside>
+  <div class="content">
   <div class="lineup">
     <div class="bands"><div class="band"><b>Main</b>100% Base Boost</div><div class="band">Sub · 50% Base Boost</div></div>
     <div class="slots">
@@ -105,6 +139,9 @@
   <div id="plans">
     <div class="tabs" id="tabs"></div>
     <div class="panel" id="plan"></div>
+  </div>
+
+  </div>
   </div>
 
   <details>
@@ -274,7 +311,7 @@ if (typeof document !== 'undefined') {
     const missing = state.slots.filter(n => !n).length;
     document.getElementById('err').textContent = missing ? `Pick all 4 lineup pets to see the plan (${missing} empty).` : '';
     document.getElementById('plans').style.display = missing ? 'none' : '';
-    if (!missing) renderPlans();
+    if (!missing) renderPlans(); else renderTotals();
   }
 
   function slotOf(name) {
@@ -284,27 +321,70 @@ if (typeof document !== 'undefined') {
     return [`${label} ${fmt(total)}%`, cls, total / 100];
   }
 
+  function computeType(type) {
+    const entries = PETS.filter(p => p.type === type && !state.disabled.includes(p.name))
+      .map(p => ({ pet: p, mult: slotOf(p.name)[2] }));
+    const steps = entries.length ? buildPlan(type, entries) : [];
+    const budget = parseFloat(state.budget[type]);
+    const hasBudget = !isNaN(budget) && budget >= 0;
+    const reached = {}, tot = {};
+    let spent = 0;
+    if (hasBudget) {
+      for (const st of steps) if (st.cum <= budget + 1e-9) { reached[st.pet.name] = st.to; spent += st.cost; }
+      for (const { pet, mult } of entries)
+        for (let k = 1; k <= (reached[pet.name] || 0); k++) { const [s, v] = nodeStat(pet, k); tot[s] = (tot[s] || 0) + v * mult; }
+    }
+    return { entries, steps, budget, hasBudget, reached, tot, spent };
+  }
+
+  function renderTotals() {
+    const el = document.getElementById('totals');
+    if (state.slots.some(n => !n)) { el.innerHTML = '<div class="tot note">Pick all 4 lineup pets to see stats.</div>'; return; }
+    const grand = {}; let any = false, html = '';
+    for (const t of ['wool', 'oil', 'egg']) {
+      const r = computeType(t);
+      const lbl = TYPES[t].label;
+      let body;
+      if (!r.entries.length) body = `<div class="note">No ${lbl.toLowerCase()} pets owned.</div>`;
+      else if (!r.hasBudget) body = `<div class="note">Enter ${lbl.toLowerCase()} amount above.</div>`;
+      else {
+        any = true;
+        addTot(grand, r.tot);
+        body = statLines(r.tot) + `<div class="note">Spent ${fmt(r.spent)} · ${fmt(r.budget - r.spent)} left over</div>`;
+      }
+      html += `<div class="tot"><div class="hd">${icon(t)} ${lbl} pets</div>${body}</div>`;
+    }
+    if (any) html += `<div class="tot grand"><div class="hd">All pets combined</div>${statLines(grand)}</div>`;
+    el.innerHTML = html;
+  }
+  function addTot(acc, t) { for (const k in t) acc[k] = (acc[k] || 0) + t[k]; }
+  function statLines(t) {
+    const e = Object.entries(t);
+    return e.length ? e.map(([k, v]) => `<div class="ln"><span>${k}</span><b>+${fmt(v, 3)}%</b></div>`).join('')
+                    : '<div class="note">Not enough for the first step.</div>';
+  }
+
+  document.querySelectorAll('[data-mat]').forEach(inp => {
+    inp.value = state.budget[inp.dataset.mat] ?? '';
+    inp.oninput = () => { state.budget[inp.dataset.mat] = inp.value; save(); if (!state.slots.some(n => !n)) renderPlans(); else renderTotals(); };
+  });
+
   function renderPlans() {
+    renderTotals();
     const tabs = document.getElementById('tabs');
     tabs.innerHTML = ['wool', 'oil', 'egg'].map(t =>
       `<button class="tab ${t}${state.tab === t ? ' active' : ''}" data-t="${t}">${icon(t)} ${TYPES[t].label} pets</button>`).join('');
     tabs.querySelectorAll('.tab').forEach(btn => btn.onclick = () => { state.tab = btn.dataset.t; save(); renderPlans(); });
 
     const type = state.tab;
-    const entries = PETS.filter(p => p.type === type && !state.disabled.includes(p.name))
-      .map(p => ({ pet: p, mult: slotOf(p.name)[2] }));
+    const { entries, steps, budget, hasBudget, reached, tot, spent } = computeType(type);
     const panel = document.getElementById('plan');
     if (!entries.length) { panel.innerHTML = `<p>No ${TYPES[type].label.toLowerCase()} pets owned.</p>`; return; }
-    const steps = buildPlan(type, entries);
-    const budget = parseFloat(state.budget[type]);
-    const hasBudget = !isNaN(budget) && budget >= 0;
 
     let rows = '', cutDone = false;
-    const reached = {}; // node level per pet within budget
     steps.forEach((st, i) => {
       const [sl, cls] = slotOf(st.pet.name);
       const afford = hasBudget && st.cum <= budget + 1e-9;
-      if (afford) reached[st.pet.name] = st.to;
       const cut = hasBudget && !afford && !cutDone; if (cut) cutDone = true;
       const range = st.to === st.from + 1 ? nodeLabel(st.to) : `${nodeLabel(st.from + 1)} → ${nodeLabel(st.to)}`;
       const statTxt = Object.entries(st.stats).map(([k, v]) => `+${fmt(v, 3)}% ${k}`).join(', ');
@@ -321,11 +401,6 @@ if (typeof document !== 'undefined') {
     // totals at budget
     let summary = '';
     if (hasBudget) {
-      const tot = {};
-      for (const { pet, mult } of entries) {
-        for (let k = 1; k <= (reached[pet.name] || 0); k++) { const [s, v] = nodeStat(pet, k); tot[s] = (tot[s] || 0) + v * mult; }
-      }
-      const spent = steps.filter(s => s.cum <= budget + 1e-9).reduce((a, s) => a + s.cost, 0);
       summary = `<div class="summary">
         <div><b>With ${fmt(budget)} ${TYPES[type].label.toLowerCase()}</b><br>spent ${fmt(spent)}, left over ${fmt(budget - spent)}</div>
         <div><b>Pet nodes</b><br>${entries.map(e => `<span class="pn-${e.pet.rarity}">${e.pet.name}</span>: ${reached[e.pet.name] ? nodeLabel(reached[e.pet.name]) : '—'}`).join('<br>')}</div>
@@ -335,17 +410,21 @@ if (typeof document !== 'undefined') {
 
     panel.innerHTML = `
       <p>Follow the steps from the top until you run out of ${TYPES[type].label.toLowerCase()}. <b>Cumulative</b> is the total
-         ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Stat / 100</b> is the stat %
+         ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Node Unit Cost</b> is the stat %
          gained per 100 material (higher is better).</p>
       <div class="budget">Optional: highlight what I can afford with
         <input type="number" min="0" step="any" id="budget" value="${state.budget[type]}" placeholder="amount"> ${TYPES[type].label.toLowerCase()}</div>
       <table>
-        <tr><th class="num">#</th><th>Pet</th><th>Upgrade</th><th>Stats gained (with slot boost)</th>
-            <th class="num">Cost</th><th class="num">Cumulative</th><th class="num">Stat / 100</th></tr>
+        <tr><th class="num">#</th><th>Pet</th><th>Upgrade</th><th>Stats gained (with resonance)</th>
+            <th class="num">Cost</th><th class="num">Cumulative</th><th class="num">Node Unit Cost</th></tr>
         ${rows}
       </table>${summary}`;
     const bi = document.getElementById('budget');
-    bi.onchange = () => { state.budget[type] = bi.value; save(); renderPlans(); };
+    bi.onchange = () => {
+      state.budget[type] = bi.value; save();
+      const side = document.querySelector(`[data-mat="${type}"]`); if (side) side.value = bi.value;
+      renderPlans();
+    };
   }
 
   render();
