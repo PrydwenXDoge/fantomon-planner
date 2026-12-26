@@ -409,6 +409,9 @@ if (typeof document !== 'undefined') {
     }
 
     panel.innerHTML = `
+      <p><b>Reading node names:</b> each pet has 8 resonance pages. <b>P1</b> is page 1's single special node. From page 2 on,
+         every page has 2 special nodes, so <b>P2 N2</b> means <b>page 2, special node 2</b>.
+         An arrow like <b>P3 N1 → P3 N2</b> means unlock those nodes together, in order.</p>
       <p>Follow the steps from the top until you run out of ${TYPES[type].label.toLowerCase()}. <b>Cumulative</b> is the total
          ${TYPES[type].label.toLowerCase()} needed to finish that step and every step above it. <b>Node Unit Cost</b> is the stat %
          gained per 100 material (higher is better).</p>
